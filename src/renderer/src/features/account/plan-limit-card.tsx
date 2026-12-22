@@ -113,7 +113,9 @@ export function PlanLimitCardDetails({ card, holding }: { card: PlanCard; holdin
             </span>
           </span>
           {plan ? (
-            <span className="kettu-ctx__tier">{plan}</span>
+            <span className="kettu-ctx__tier" title={plan}>
+              {plan}
+            </span>
           ) : (
             hosts && (
               <span className="min-w-0 shrink truncate text-hint text-tertiary">{hosts}</span>
