@@ -117,40 +117,88 @@ export interface AxisTextPlacement {
   textAnchor: 'start' | 'middle' | 'end'
 }
 
+/** Horizontal span covered by an anchored text label of `width`. */
+export interface LabelSpan {
+  left: number
+  right: number
+}
+
+/** The horizontal span an anchored label covers in the plot. */
+export function labelSpan(placement: AxisTextPlacement, width: number): LabelSpan {
+  const w = Math.max(0, width)
+  if (placement.textAnchor === 'end') {
+    return { left: placement.x - w, right: placement.x }
+  }
+  if (placement.textAnchor === 'middle') {
+    return { left: placement.x - w / 2, right: placement.x + w / 2 }
+  }
+  return { left: placement.x, right: placement.x + w }
+}
+
+const PEAK_AVOID_GAP = 6
+
 /**
  * Places the peak bar's value label horizontally so it stays centered over the peak bar when room
  * permits and pins flush to `[minX, maxX]` (falling back to `[0, maxX]` on very narrow plots) so
- * it never overflows the card or collides with the Y-axis column.
+ * it never overflows the card or collides with the Y-axis column. When `avoid` is given and the
+ * label would overlap that span, it moves to the nearest free side of `avoid` instead.
  */
 export function placePeakLabel({
   centerX,
   labelWidth,
   minX,
   maxX,
+  avoid,
 }: {
   centerX: number
   labelWidth: number
   minX: number
   maxX: number
+  avoid?: LabelSpan & { gap?: number }
 }): AxisTextPlacement {
   const width = Math.max(0, labelWidth)
   const leftBound = Math.max(0, Math.min(minX, maxX))
   const rightBound = Math.max(leftBound, maxX)
   const span = rightBound - leftBound
 
+  let placement: AxisTextPlacement
   if (width <= 0 || rightBound <= 0) {
-    return { x: Math.min(Math.max(centerX, leftBound), rightBound), textAnchor: 'middle' }
+    placement = { x: Math.min(Math.max(centerX, leftBound), rightBound), textAnchor: 'middle' }
+  } else if (width > span) {
+    if (centerX - width / 2 < 0) placement = { x: 0, textAnchor: 'start' }
+    else if (centerX + width / 2 > rightBound) placement = { x: rightBound, textAnchor: 'end' }
+    else placement = { x: centerX, textAnchor: 'middle' }
+  } else if (centerX - width / 2 < leftBound) {
+    placement = { x: leftBound, textAnchor: 'start' }
+  } else if (centerX + width / 2 > rightBound) {
+    placement = { x: rightBound, textAnchor: 'end' }
+  } else {
+    placement = { x: centerX, textAnchor: 'middle' }
   }
 
-  if (width > span) {
-    if (centerX - width / 2 < 0) return { x: 0, textAnchor: 'start' }
-    if (centerX + width / 2 > rightBound) return { x: rightBound, textAnchor: 'end' }
-    return { x: centerX, textAnchor: 'middle' }
-  }
+  if (!avoid || width <= 0) return placement
+  const gap = avoid.gap ?? PEAK_AVOID_GAP
+  const before = labelSpan(placement, width)
+  if (before.right + gap <= avoid.left || before.left - gap >= avoid.right) return placement
 
-  if (centerX - width / 2 < leftBound) return { x: leftBound, textAnchor: 'start' }
-  if (centerX + width / 2 > rightBound) return { x: rightBound, textAnchor: 'end' }
-  return { x: centerX, textAnchor: 'middle' }
+  const leftX = avoid.left - gap
+  const rightX = avoid.right + gap
+  const candidates: { placement: AxisTextPlacement; center: number }[] = []
+  if (leftX - width >= leftBound) {
+    const candidate = { x: leftX, textAnchor: 'end' as const }
+    const s = labelSpan(candidate, width)
+    candidates.push({ placement: candidate, center: (s.left + s.right) / 2 })
+  }
+  if (rightX + width <= rightBound) {
+    const candidate = { x: rightX, textAnchor: 'start' as const }
+    const s = labelSpan(candidate, width)
+    candidates.push({ placement: candidate, center: (s.left + s.right) / 2 })
+  }
+  if (candidates.length === 0) return placement
+  const center = (before.left + before.right) / 2
+  return candidates.reduce((best, candidate) =>
+    Math.abs(candidate.center - center) < Math.abs(best.center - center) ? candidate : best,
+  ).placement
 }
 
 /**

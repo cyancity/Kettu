@@ -6,6 +6,7 @@ import {
   Y_AXIS_LABEL_GAP,
   computeYAxisPadLeft,
   estimateAxisTextWidth,
+  labelSpan,
   placeNowLabel,
   placePeakLabel,
 } from '@shared/usage-trend-layout'
@@ -59,6 +60,8 @@ const PAD_TOP = 22
 const PAD_BOTTOM = 20
 /** The least room between two of the axis's dates. */
 const LABEL_GAP = 52
+/** The vertical band in which the peak and now labels share a row and must not overlap. */
+const LABEL_ROW = 14
 /** How far apart the segments of a stacked bar sit. */
 const SEGMENT_GAP = 1.5
 
@@ -256,6 +259,10 @@ export function TrendCard({
   }
 
   const axis = axisLabels(unit, bars, labels.short, slot, today, firstDay)
+  const nowY = PAD_TOP + 2
+  const peakY = peak >= 0 ? y(stackTop(bars[peak]!)) - 7 : 0
+  const nowWidth = activeMeasured?.now || estimateAxisTextWidth(nowText)
+  const peakWidth = activeMeasured?.peak || estimateAxisTextWidth(peakText)
   const nowX =
     nowIndex < 0
       ? null
@@ -265,7 +272,7 @@ export function TrendCard({
     nowX !== null
       ? placeNowLabel({
           nowX,
-          labelWidth: activeMeasured?.now || estimateAxisTextWidth(nowText),
+          labelWidth: nowWidth,
           minX: padLeft,
           maxX: width,
         })
@@ -274,9 +281,13 @@ export function TrendCard({
     peak >= 0
       ? placePeakLabel({
           centerX: xOf(peak) + slot / 2,
-          labelWidth: activeMeasured?.peak || estimateAxisTextWidth(peakText),
+          labelWidth: peakWidth,
           minX: padLeft,
           maxX: width,
+          avoid:
+            nowPos && Math.abs(peakY - nowY) < LABEL_ROW
+              ? { ...labelSpan(nowPos, nowWidth), gap: 5 }
+              : undefined,
         })
       : null
   const title = t(TITLE[kind][unit])
@@ -465,7 +476,7 @@ export function TrendCard({
               {nowX !== null && nowPos && (
                 <g className="k-u-plot__now">
                   <line x1={nowX} x2={nowX} y1={PAD_TOP - 4} y2={y(0)} />
-                  <text x={nowPos.x} y={PAD_TOP + 2} textAnchor={nowPos.textAnchor}>
+                  <text x={nowPos.x} y={nowY} textAnchor={nowPos.textAnchor}>
                     {nowText}
                   </text>
                 </g>
@@ -474,7 +485,7 @@ export function TrendCard({
                 <text
                   className="k-u-plot__peak"
                   x={peakPos.x}
-                  y={y(stackTop(bars[peak]!)) - 7}
+                  y={peakY}
                   textAnchor={peakPos.textAnchor}
                 >
                   {peakText}

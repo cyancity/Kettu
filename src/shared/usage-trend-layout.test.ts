@@ -84,6 +84,30 @@ describe('placePeakLabel', () => {
     const res = placePeakLabel({ centerX: 82, labelWidth: 60, minX: 50, maxX: 90 })
     expect(res).toEqual({ x: 90, textAnchor: 'end' })
   })
+
+  it('moves to the free side of an avoided span instead of overlapping it', () => {
+    expect(
+      placePeakLabel({
+        centerX: 48,
+        labelWidth: 60,
+        minX: 40,
+        maxX: 600,
+        avoid: { left: 52, right: 76 },
+      }),
+    ).toEqual({ x: 82, textAnchor: 'start' })
+  })
+
+  it('picks the closer free side of the avoided span', () => {
+    expect(
+      placePeakLabel({
+        centerX: 300,
+        labelWidth: 60,
+        minX: 40,
+        maxX: 600,
+        avoid: { left: 310, right: 330 },
+      }),
+    ).toEqual({ x: 304, textAnchor: 'end' })
+  })
 })
 
 describe('placeNowLabel', () => {
